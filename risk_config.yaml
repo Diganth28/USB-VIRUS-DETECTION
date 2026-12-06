@@ -1,0 +1,115 @@
+# Single Source of Truth for Context-Aware Smart USB Security
+# All weights, decision thresholds, baseline parameters, and inspection rules live here.
+
+version: "1.0.0"
+
+thresholds:
+  allow_max: 15                 # 0 .. 15   -> ALLOW
+  low_threshold: 35             # 16 .. 34  -> ALLOW_WITH_MONITORING (< low_threshold)
+  high_threshold: 70            # 35 .. 69  -> REQUIRE_APPROVAL; >= 70 -> BLOCK
+  min_score: 0
+  max_score: 100
+
+approval:
+  default_expiry_minutes: 60
+
+baseline:
+  window_days: 14
+  ewma_alpha: 0.25
+  cold_start_min_samples: 3
+  normal_hours_start: 8         # 08:00 local/user hour
+  normal_hours_end: 19          # 19:00 local/user hour (exclusive upper bound: 08:00..18:59)
+  file_count_warn_multiplier: 2.0
+  file_count_high_multiplier: 5.0
+  size_warn_multiplier: 2.0
+  size_high_multiplier: 5.0
+  rate_warn_multiplier: 2.0
+  rate_high_multiplier: 4.0
+
+weights:
+  # A. Device Fingerprint Signals
+  device_unknown: 22
+  device_trusted_new: 6               # Trusted < trusted_established_days_min (and < 7d)
+  device_trusted_established: -10     # Trusted >= 30 days
+  device_missing_serial: 10
+  device_class_anomaly: 35            # Class/endpoint spoofing or composite BadUSB signature
+
+  # B. User Context Signals
+  user_role:
+    standard: 4
+    privileged: 8
+    executive: 10
+    contractor: 12
+  file_sensitivity:
+    public: 0
+    internal: 5
+    confidential: 14
+    restricted: 22
+  off_hours_activity: 12
+  normal_hours_credit: -5
+
+  # C. Host Context Signals
+  unmanaged_network: 12
+  antivirus_inactive: 15
+  recent_security_events_low: 8       # 1..2 recent events
+  recent_security_events_high: 18     # 3+ recent events
+
+  # D. Transfer & Baseline Deviation Signals
+  risky_file_types: 10
+  high_file_count_warn: 8
+  high_file_count_high: 15
+  high_transfer_size_warn: 10
+  high_transfer_size_high: 18
+  high_copy_rate_warn: 8
+  high_copy_rate_high: 14
+  baseline_cold_start: 6
+
+device_trust:
+  new_trust_max_days: 7
+  established_trust_min_days: 30
+
+inspection:
+  max_inspect_bytes: 10485760         # 10 MB per file inspection cap for prototype
+  risky_extensions:
+    - ".exe"
+    - ".dll"
+    - ".bat"
+    - ".cmd"
+    - ".ps1"
+    - ".vbs"
+    - ".js"
+    - ".hta"
+    - ".scr"
+    - ".sh"
+    - ".zip"
+    - ".7z"
+    - ".rar"
+    - ".docm"
+    - ".xlsm"
+    - ".pptm"
+  macro_extensions:
+    - ".docm"
+    - ".xlsm"
+    - ".pptm"
+  archive_dangerous_members:
+    - ".exe"
+    - ".dll"
+    - ".bat"
+    - ".cmd"
+    - ".ps1"
+    - ".vbs"
+    - ".js"
+    - ".scr"
+    - ".sh"
+    - ".hta"
+  sensitive_keywords:
+    - "CONFIDENTIAL"
+    - "SALARY_EXPORT"
+    - "PRIVATE KEY"
+    - "SECRET_KEY"
+    - "DO NOT DISTRIBUTE"
+  national_id_patterns:
+    ssn: "\\b\\d{3}-\\d{2}-\\d{4}\\b"
+    pan_in: "\\b[A-Z]{5}\\d{4}[A-Z]\\b"
+    aadhaar_spaced: "\\b\\d{4}\\s\\d{4}\\s\\d{4}\\b"
+  card_pattern: "\\b(?:\\d[ -]*?){13,19}\\b"
